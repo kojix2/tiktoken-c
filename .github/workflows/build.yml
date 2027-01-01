@@ -107,6 +107,14 @@ jobs:
             done
           fi
 
+      - name: Check Linux shared library SONAME
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          for library in release_package/libtiktoken_c.so release_package/logging/libtiktoken_c.so; do
+            readelf -d "$library" | grep -E '\(SONAME\).*\[libtiktoken_c\.so\]$'
+          done
+
       - name: Test CMake package
         shell: bash
         run: |
