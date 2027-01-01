@@ -86,7 +86,7 @@ jobs:
           cp tiktoken.h release_package/
           cp README.md release_package/
           cp LICENSE.txt release_package/
-          cp -R examples release_package/
+          cp -R docs examples release_package/
           cp package_metadata/tiktoken-c-config.cmake release_package/
           cp package_metadata/tiktoken-c-config-version.cmake release_package/
 
