@@ -150,6 +150,10 @@ jobs:
           if [[ "$RUNNER_OS" == Windows ]]; then
             python -m venv target/meson-venv
             meson_bin="$PWD/target/meson-venv/Scripts"
+            msvc_bin="$(dirname "$(command -v cl.exe)")"
+            test -f "$msvc_bin/link.exe"
+            # Git Bash also ships a link.exe. Put the MSVC linker first.
+            export PATH="$msvc_bin:$PATH"
             export CC=cl CXX=cl
           else
             python3 -m venv target/meson-venv
