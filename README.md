@@ -10,32 +10,45 @@
 
 ## Installation
 
-Download from [GitHub Releases](https://github.com/kojix2/tiktoken-c/releases) or build from source:
+Download an archive from [GitHub Releases](https://github.com/kojix2/tiktoken-c/releases)
+or install from source with CMake. Release archives include the header, shared
+and static libraries, CMake metadata, C and C++ examples, and pkg-config
+metadata on Unix.
+
+### Install from source
+
+Install Rust and Cargo, a native C toolchain (MSVC on Windows), and CMake 3.19
+or later. Run these commands from the checkout:
 
 ```sh
-git clone https://github.com/kojix2/tiktoken-c
-cd tiktoken-c
-cargo build --release
-# Output: target/release/libtiktoken_c.{a,so,dylib} (Unix)
-#         target/release/tiktoken_c.{dll,lib} (Windows)
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release
+cmake --install build --config Release --prefix /path/to/tiktoken-c
 ```
 
-Release archives contain the C header, shared and static libraries, CMake package
-configuration, and (on Unix) pkg-config metadata. Logging-enabled libraries are
-kept in the `logging` subdirectory so they can coexist with the regular build.
+This builds both the regular and logging-enabled Rust release libraries.
+The install prefix contains `include/` and `lib/` (or the configured
+`CMAKE_INSTALL_LIBDIR`), including the CMake package and the Unix pkg-config
+files. Windows DLLs go under `bin/`. The logging libraries are in the
+corresponding `logging/` subdirectories. For a non-default Rust target,
+pass `-DTIKTOKEN_C_CARGO_TARGET=<target-triple>` when configuring CMake.
+
+Use `cargo build --release` to build the regular variant directly with Cargo.
 
 ### CMake
 
-Extract the release archive and add its directory to `CMAKE_PREFIX_PATH`:
+In your application's `CMakeLists.txt`, find and link the package:
 
 ```cmake
 find_package(tiktoken-c CONFIG REQUIRED)
 target_link_libraries(my_app PRIVATE tiktoken-c::tiktoken-c)
 ```
 
+Pass the archive directory or source install prefix as `CMAKE_PREFIX_PATH`:
+
 ```sh
-cmake -S . -B build -DCMAKE_PREFIX_PATH=/path/to/tiktoken-c
-cmake --build build
+cmake -S . -B build "-DCMAKE_PREFIX_PATH=/path/to/tiktoken-c"
+cmake --build build --config Release
 ```
 
 The default target uses the shared library. The available imported targets are:
@@ -48,9 +61,10 @@ The default target uses the shared library. The available imported targets are:
 | `tiktoken-c::shared-logging` | Shared library with logging enabled |
 | `tiktoken-c::static-logging` | Static library with logging enabled |
 
-On Windows, place the release directory on `PATH` when using the regular DLL.
-For a logging target, place its `logging` subdirectory before the release root
-on `PATH`, because both variants intentionally retain the same DLL name.
+On Windows, place the selected DLL next to the executable or add its directory
+to `PATH`. For an archive, the regular DLL is in the archive root. For a
+source installation, it is in `bin/`. The logging DLL is in the corresponding
+`logging/` subdirectory.
 
 ### pkg-config
 
@@ -66,6 +80,46 @@ cc app.c $(pkg-config --cflags --libs tiktoken-c-static)
 Use `tiktoken-c-logging` instead of `tiktoken-c` to link the logging-enabled
 shared library, and put the `logging` subdirectory on the runtime library search
 path. Use `tiktoken-c-logging-static` for its static counterpart.
+
+### Meson
+
+On Unix, use the pkg-config package in your `meson.build`:
+
+```meson
+tiktoken = dependency('tiktoken-c', method: 'pkg-config')
+executable('app', 'app.c', dependencies: tiktoken)
+```
+
+Pass the archive root or installed pkg-config directory to `meson setup`.
+Run these commands from the extracted archive or from a checkout to build the
+included C and C++ examples:
+
+```sh
+meson setup build-examples examples "-Dpkg_config_path=/path/to/tiktoken-c"
+meson test -C build-examples
+```
+
+For an install prefix, use `/path/to/tiktoken-c/lib/pkgconfig` or the
+`pkgconfig/` directory under the configured library directory.
+Use `dependency('tiktoken-c-static', method: 'pkg-config')` for static linking.
+
+On Windows, use the CMake backend with MSVC:
+
+```meson
+tiktoken = dependency('tiktoken-c', method: 'cmake',
+  modules: ['tiktoken-c::tiktoken-c'])
+```
+
+```powershell
+$env:Path = "C:/path/to/tiktoken-c;" + $env:Path
+meson setup --vsenv build-examples examples "-Dcmake_prefix_path=C:/path/to/tiktoken-c"
+meson test -C build-examples
+```
+
+For a source installation, add `C:/path/to/tiktoken-c/bin` to `PATH` and
+keep the install prefix in `cmake_prefix_path`. Pass `-Dprefer_static=true`
+to link the included examples statically. In your own Windows Meson project,
+select the `tiktoken-c::static` CMake target for static linking.
 
 ### Other Languages
 
@@ -200,30 +254,66 @@ Important Notes:
 
 ## Example
 
-### Count Tokens
+### Count Tokens in C
+
+Reuse one tokenizer across inputs and check for `SIZE_MAX` before using a count.
 
 ```c
+#include <inttypes.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include "tiktoken.h"
 
-int main() {
-  CoreBPE *bpe = tiktoken_get_bpe_from_model("gpt-4");
-  if (!bpe) return 1;
+int main(void)
+{
+  const char *texts[] = {"Hello, world!", "One tokenizer can count many strings."};
+  CoreBPE *bpe = tiktoken_get_bpe_from_model("gpt-4o");
+  if (bpe == NULL)
+  {
+    fprintf(stderr, "Failed to load the tokenizer\n");
+    return 1;
+  }
 
-  const char *text = "Hello, world!";
-  size_t num_tokens;
-  Rank *tokens = tiktoken_corebpe_encode_with_special_tokens(bpe, text, &num_tokens);
-
-  if (tokens) {
-    printf("Token count: %zu\n", num_tokens);
-    tiktoken_free(tokens);
+  for (size_t i = 0; i < sizeof(texts) / sizeof(texts[0]); ++i)
+  {
+    size_t count = tiktoken_corebpe_count_ordinary(bpe, texts[i]);
+    if (count == SIZE_MAX)
+    {
+      fprintf(stderr, "Failed to count tokens\n");
+      tiktoken_destroy_corebpe(bpe);
+      return 1;
+    }
+    printf("%" PRIuMAX " tokens in \"%s\"\n", (uintmax_t)count, texts[i]);
   }
 
   tiktoken_destroy_corebpe(bpe);
   return 0;
 }
 ```
+
+### Manage Ownership in C++
+
+Use the cleanup function that matches the object. A `CoreBPE` uses
+`tiktoken_destroy_corebpe`, while encoded tokens and decoded text use
+`tiktoken_free`. The model name array and the estimate source are borrowed
+from the library.
+
+```cpp
+std::unique_ptr<CoreBPE, decltype(&tiktoken_destroy_corebpe)> bpe(
+    tiktoken_get_bpe_from_model("gpt-4o"), tiktoken_destroy_corebpe);
+
+const std::string text = "Hello, world!";
+if (bpe) {
+  std::size_t count = 0;
+  std::unique_ptr<Rank[], decltype(&tiktoken_free)> tokens(
+      tiktoken_corebpe_encode_ordinary(bpe.get(), text.c_str(), &count),
+      tiktoken_free);
+}
+```
+
+The [complete C++11 example](examples/count_tokens.cpp) also decodes the tokens.
+Input strings must be NUL-terminated UTF-8. For a UTF-8 `std::string`, pass
+`c_str()`. To pass a `std::string_view` or length-delimited buffer, copy it to
+a `std::string`. The first NUL byte ends the input.
 
 ### Count Chat Tokens
 

@@ -1,6 +1,6 @@
-prefix=${pcfiledir}
-libdir=${prefix}/logging
-includedir=${prefix}
+prefix=@TIKTOKEN_C_PC_PREFIX@
+libdir=@TIKTOKEN_C_PC_LIBRARY_DIR@/logging
+includedir=@TIKTOKEN_C_PC_INCLUDE_DIR@
 
 Name: tiktoken-c-logging
 Description: C API binding for tiktoken-rs with logging support

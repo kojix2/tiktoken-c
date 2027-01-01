@@ -1,58 +1,62 @@
 include_guard(GLOBAL)
 
-set(_tiktoken_c_root "${CMAKE_CURRENT_LIST_DIR}")
+@PACKAGE_INIT@
+
+set(_tiktoken_c_include_dir "@PACKAGE_TIKTOKEN_C_INCLUDE_DIR@")
+set(_tiktoken_c_library_dir "@PACKAGE_TIKTOKEN_C_LIBRARY_DIR@")
+set(_tiktoken_c_runtime_dir "@PACKAGE_TIKTOKEN_C_RUNTIME_DIR@")
 
 function(_tiktoken_c_add_imported target type library)
   if(EXISTS "${library}")
     add_library("${target}" "${type}" IMPORTED GLOBAL)
     set_target_properties("${target}" PROPERTIES
       IMPORTED_LOCATION "${library}"
-      INTERFACE_INCLUDE_DIRECTORIES "${_tiktoken_c_root}"
+      INTERFACE_INCLUDE_DIRECTORIES "${_tiktoken_c_include_dir}"
     )
   endif()
 endfunction()
 
 if(WIN32)
-  if(EXISTS "${_tiktoken_c_root}/tiktoken_c.dll")
+  if(EXISTS "${_tiktoken_c_runtime_dir}/tiktoken_c.dll")
     add_library(tiktoken-c::shared SHARED IMPORTED GLOBAL)
     set_target_properties(tiktoken-c::shared PROPERTIES
-      IMPORTED_LOCATION "${_tiktoken_c_root}/tiktoken_c.dll"
-      IMPORTED_IMPLIB "${_tiktoken_c_root}/tiktoken_c.dll.lib"
-      INTERFACE_INCLUDE_DIRECTORIES "${_tiktoken_c_root}"
+      IMPORTED_LOCATION "${_tiktoken_c_runtime_dir}/tiktoken_c.dll"
+      IMPORTED_IMPLIB "${_tiktoken_c_library_dir}/tiktoken_c.dll.lib"
+      INTERFACE_INCLUDE_DIRECTORIES "${_tiktoken_c_include_dir}"
     )
   endif()
   _tiktoken_c_add_imported(tiktoken-c::static STATIC
-    "${_tiktoken_c_root}/tiktoken_c.lib")
+    "${_tiktoken_c_library_dir}/tiktoken_c.lib")
 
-  if(EXISTS "${_tiktoken_c_root}/logging/tiktoken_c.dll")
+  if(EXISTS "${_tiktoken_c_runtime_dir}/logging/tiktoken_c.dll")
     add_library(tiktoken-c::shared-logging SHARED IMPORTED GLOBAL)
     set_target_properties(tiktoken-c::shared-logging PROPERTIES
-      IMPORTED_LOCATION "${_tiktoken_c_root}/logging/tiktoken_c.dll"
-      IMPORTED_IMPLIB "${_tiktoken_c_root}/logging/tiktoken_c.dll.lib"
+      IMPORTED_LOCATION "${_tiktoken_c_runtime_dir}/logging/tiktoken_c.dll"
+      IMPORTED_IMPLIB "${_tiktoken_c_library_dir}/logging/tiktoken_c.dll.lib"
       INTERFACE_COMPILE_DEFINITIONS TIKTOKEN_C_ENABLE_LOGGING
-      INTERFACE_INCLUDE_DIRECTORIES "${_tiktoken_c_root}"
+      INTERFACE_INCLUDE_DIRECTORIES "${_tiktoken_c_include_dir}"
     )
   endif()
   _tiktoken_c_add_imported(tiktoken-c::static-logging STATIC
-    "${_tiktoken_c_root}/logging/tiktoken_c.lib")
+    "${_tiktoken_c_library_dir}/logging/tiktoken_c.lib")
 elseif(APPLE)
   _tiktoken_c_add_imported(tiktoken-c::shared SHARED
-    "${_tiktoken_c_root}/libtiktoken_c.dylib")
+    "${_tiktoken_c_library_dir}/libtiktoken_c.dylib")
   _tiktoken_c_add_imported(tiktoken-c::static STATIC
-    "${_tiktoken_c_root}/libtiktoken_c.a")
+    "${_tiktoken_c_library_dir}/libtiktoken_c.a")
   _tiktoken_c_add_imported(tiktoken-c::shared-logging SHARED
-    "${_tiktoken_c_root}/logging/libtiktoken_c.dylib")
+    "${_tiktoken_c_library_dir}/logging/libtiktoken_c.dylib")
   _tiktoken_c_add_imported(tiktoken-c::static-logging STATIC
-    "${_tiktoken_c_root}/logging/libtiktoken_c.a")
+    "${_tiktoken_c_library_dir}/logging/libtiktoken_c.a")
 else()
   _tiktoken_c_add_imported(tiktoken-c::shared SHARED
-    "${_tiktoken_c_root}/libtiktoken_c.so")
+    "${_tiktoken_c_library_dir}/libtiktoken_c.so")
   _tiktoken_c_add_imported(tiktoken-c::static STATIC
-    "${_tiktoken_c_root}/libtiktoken_c.a")
+    "${_tiktoken_c_library_dir}/libtiktoken_c.a")
   _tiktoken_c_add_imported(tiktoken-c::shared-logging SHARED
-    "${_tiktoken_c_root}/logging/libtiktoken_c.so")
+    "${_tiktoken_c_library_dir}/logging/libtiktoken_c.so")
   _tiktoken_c_add_imported(tiktoken-c::static-logging STATIC
-    "${_tiktoken_c_root}/logging/libtiktoken_c.a")
+    "${_tiktoken_c_library_dir}/logging/libtiktoken_c.a")
 
   foreach(_target tiktoken-c::shared tiktoken-c::shared-logging)
     if(TARGET "${_target}")
@@ -109,7 +113,9 @@ elseif(TARGET tiktoken-c::static)
 else()
   set(tiktoken-c_FOUND FALSE)
   set(tiktoken-c_NOT_FOUND_MESSAGE
-    "No tiktoken-c library was found in ${_tiktoken_c_root}")
+    "No tiktoken-c library was found in ${_tiktoken_c_library_dir}")
 endif()
 
-unset(_tiktoken_c_root)
+unset(_tiktoken_c_include_dir)
+unset(_tiktoken_c_library_dir)
+unset(_tiktoken_c_runtime_dir)

@@ -1,6 +1,6 @@
-prefix=${pcfiledir}
-libdir=${prefix}
-includedir=${prefix}
+prefix=@TIKTOKEN_C_PC_PREFIX@
+libdir=@TIKTOKEN_C_PC_LIBRARY_DIR@
+includedir=@TIKTOKEN_C_PC_INCLUDE_DIR@
 
 Name: tiktoken-c
 Description: C API binding for tiktoken-rs

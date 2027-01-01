@@ -86,6 +86,7 @@ jobs:
           cp tiktoken.h release_package/
           cp README.md release_package/
           cp LICENSE.txt release_package/
+          cp -R examples release_package/
           cp package_metadata/tiktoken-c-config.cmake release_package/
           cp package_metadata/tiktoken-c-config-version.cmake release_package/
 
@@ -131,6 +132,60 @@ jobs:
 
       - name: Run CMake package tests
         run: ctest --test-dir package_test_build -C Release --output-on-failure
+
+      - name: Test CMake source installation
+        shell: bash
+        run: |
+          cmake -S . -B target -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_LIBDIR=lib
+          cmake --build target --config Release
+          cmake --install target --config Release --prefix "$PWD/installed_package"
+          cmake -S test/cmake -B installed_package_test_build \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/installed_package"
+          cmake --build installed_package_test_build --config Release
+          ctest --test-dir installed_package_test_build -C Release --output-on-failure
+
+      - name: Test Meson packages
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            python -m venv target/meson-venv
+            meson_bin="$PWD/target/meson-venv/Scripts"
+            export CC=cl CXX=cl
+          else
+            python3 -m venv target/meson-venv
+            meson_bin="$PWD/target/meson-venv/bin"
+          fi
+          if [[ "$RUNNER_OS" == macOS ]] && ! command -v pkg-config >/dev/null; then
+            brew install pkgconf
+          fi
+          "$meson_bin/python" -m pip install meson ninja
+          export PATH="$meson_bin:$PATH"
+          for layout in release_package installed_package; do
+            (
+              package_dir="$PWD/$layout"
+              examples_dir=examples
+              if [[ "$layout" == release_package ]]; then
+                examples_dir="$package_dir/examples"
+              fi
+              if [[ "$RUNNER_OS" == Windows ]]; then
+                runtime_dir="$package_dir"
+                [[ "$layout" == release_package ]] || runtime_dir="$package_dir/bin"
+                export PATH="$runtime_dir:$PATH"
+                search="-Dcmake_prefix_path=$package_dir"
+              else
+                pc_dir="$package_dir"
+                [[ "$layout" == release_package ]] || pc_dir="$package_dir/lib/pkgconfig"
+                search="-Dpkg_config_path=$pc_dir"
+              fi
+              for linkage in shared static; do
+                prefer_static=false
+                [[ "$linkage" == shared ]] || prefer_static=true
+                build_dir="target/meson-$layout-$linkage"
+                meson setup "$build_dir" "$examples_dir" "$search" "-Dprefer_static=$prefer_static"
+                meson test -C "$build_dir" --print-errorlogs
+              done
+            )
+          done
 
       - name: Test pkg-config package
         if: runner.os == 'Linux'

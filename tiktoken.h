@@ -9,6 +9,10 @@
 #include <stdint.h>
 #include <stdlib.h>
 
+/* Each non-NULL input string must point to NUL-terminated UTF-8.
+   The first NUL byte ends the string. For a buffer or string view, supply a
+   copy with a terminator at the intended length. */
+
 #ifdef __cplusplus
 extern "C"
 {
@@ -40,7 +44,6 @@ extern "C"
   void tiktoken_init_logger(void);
 #endif
 
-  /* String inputs must be NUL-terminated UTF-8. */
   /* Returns the context size in tokens, or SIZE_MAX if unavailable. */
   size_t tiktoken_get_context_size(const char *model);
 
