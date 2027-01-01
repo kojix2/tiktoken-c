@@ -11,6 +11,7 @@ int main(void)
 
 #ifdef TIKTOKEN_C_ENABLE_LOGGING
     tiktoken_init_logger();
+    tiktoken_init_logger();
 #endif
 
     if (version == NULL || strlen(version) == 0)

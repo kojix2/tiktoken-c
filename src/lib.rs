@@ -22,7 +22,11 @@ use utils::c_str_to_string;
 #[cfg(feature = "logging")]
 #[no_mangle]
 pub extern "C" fn tiktoken_init_logger() {
-    SimpleLogger::new().init().unwrap();
+    static INIT: std::sync::Once = std::sync::Once::new();
+    INIT.call_once(|| {
+        // A logger may already be registered by the host.
+        let _ = SimpleLogger::new().init();
+    });
 }
 
 #[repr(C)]
@@ -512,7 +516,7 @@ pub extern "C" fn tiktoken_corebpe_encode_ordinary(
             }
         }
     };
-    let corebpe = unsafe { &mut *ptr };
+    let corebpe = unsafe { &*ptr };
     let encoded = corebpe.encode_ordinary(text);
     unsafe {
         if !num_tokens.is_null() {
@@ -629,7 +633,7 @@ pub extern "C" fn tiktoken_corebpe_encode(
             allowed_special_hash_set
         }
     };
-    let corebpe = unsafe { &mut *ptr };
+    let corebpe = unsafe { &*ptr };
     let encoded = match corebpe.encode(text, &allowed_special) {
         Ok((encoded, _)) => encoded,
         Err(_) => {
@@ -705,7 +709,7 @@ pub extern "C" fn tiktoken_corebpe_count(
             allowed_special_hash_set
         }
     };
-    let corebpe = unsafe { &mut *ptr };
+    let corebpe = unsafe { &*ptr };
     match corebpe.count(text, &allowed_special) {
         Ok(count) => count,
         Err(_) => {
@@ -743,7 +747,7 @@ pub extern "C" fn tiktoken_corebpe_encode_with_special_tokens(
             }
         }
     };
-    let corebpe = unsafe { &mut *ptr };
+    let corebpe = unsafe { &*ptr };
     let encoded = corebpe.encode_with_special_tokens(text);
     unsafe {
         if !num_tokens.is_null() {
@@ -779,7 +783,7 @@ pub extern "C" fn tiktoken_corebpe_count_with_special_tokens(
             }
         }
     };
-    let corebpe = unsafe { &mut *ptr };
+    let corebpe = unsafe { &*ptr };
     corebpe.count_with_special_tokens(text)
 }
 
@@ -801,7 +805,7 @@ pub extern "C" fn tiktoken_corebpe_decode(
     }
     let tokens = unsafe { std::slice::from_raw_parts(tokens, num_tokens) };
 
-    let corebpe = unsafe { &mut *ptr };
+    let corebpe = unsafe { &*ptr };
     let decoded = corebpe.decode(tokens);
     let decoded = match decoded {
         Ok(decoded) => decoded,
@@ -841,7 +845,7 @@ pub extern "C" fn tiktoken_corebpe_decode_bytes(
     }
     let tokens = unsafe { std::slice::from_raw_parts(tokens, num_tokens) };
 
-    let corebpe = unsafe { &mut *ptr };
+    let corebpe = unsafe { &*ptr };
     let decoded = corebpe.decode_bytes(tokens);
     let decoded = match decoded {
         Ok(decoded) => decoded,
@@ -1214,6 +1218,47 @@ mod tests {
         let num_tokens = tiktoken_corebpe_count_ordinary(corebpe, text.as_ptr());
         assert_eq!(num_tokens, 5);
         tiktoken_destroy_corebpe(corebpe);
+    }
+
+    #[test]
+    fn test_corebpe_shared_across_threads() {
+        const THREADS: usize = 4;
+        let ptr = corebpe::tiktoken_cl100k_base();
+        assert!(!ptr.is_null());
+        let corebpe = unsafe { Box::from_raw(ptr) };
+        let start = std::sync::Barrier::new(THREADS);
+
+        std::thread::scope(|scope| {
+            for _ in 0..THREADS {
+                let corebpe = corebpe.as_ref();
+                let start = &start;
+                scope.spawn(move || {
+                    let ptr = std::ptr::from_ref(corebpe).cast_mut();
+                    let text = c"hello world";
+                    start.wait();
+
+                    for _ in 0..64 {
+                        assert_eq!(
+                            tiktoken_corebpe_count_ordinary_up_to(ptr, text.as_ptr(), 2),
+                            2
+                        );
+
+                        let mut count = 0;
+                        let tokens =
+                            tiktoken_corebpe_encode_ordinary(ptr, text.as_ptr(), &mut count);
+                        assert!(!tokens.is_null());
+                        assert_eq!(count, 2);
+                        let decoded = tiktoken_corebpe_decode(ptr, tokens, count);
+                        tiktoken_free(tokens.cast());
+
+                        assert!(!decoded.is_null());
+                        let round_trip_matches = unsafe { CStr::from_ptr(decoded) } == text;
+                        tiktoken_free(decoded.cast());
+                        assert!(round_trip_matches);
+                    }
+                });
+            }
+        });
     }
 
     #[test]

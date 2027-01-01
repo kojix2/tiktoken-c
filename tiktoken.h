@@ -14,6 +14,8 @@ extern "C"
 {
 #endif
 
+  /* A CoreBPE may be shared across threads for encoding, counting, and decoding.
+     Destroy it after all calls using it have finished. */
   typedef void CoreBPE;
   typedef uint32_t Rank;
 
@@ -34,6 +36,7 @@ extern "C"
   const char *tiktoken_c_version(void);
 
 #ifdef TIKTOKEN_C_ENABLE_LOGGING
+  /* Initializes logging once. Repeated calls have no effect. */
   void tiktoken_init_logger(void);
 #endif
 
