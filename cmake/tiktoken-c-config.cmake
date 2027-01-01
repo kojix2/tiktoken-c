@@ -72,7 +72,7 @@ if(WIN32)
   foreach(_target tiktoken-c::static tiktoken-c::static-logging)
     if(TARGET "${_target}")
       set_property(TARGET "${_target}" APPEND PROPERTY
-        INTERFACE_LINK_LIBRARIES ntdll)
+        INTERFACE_LINK_LIBRARIES ntdll synchronization)
     endif()
   endforeach()
 endif()
