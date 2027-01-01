@@ -5,7 +5,7 @@
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/kojix2/tiktoken-c)
 
 - C API for [Tiktoken](https://github.com/openai/tiktoken), OpenAI's tokenizer
-- Compatible with [tiktoken-rs](https://github.com/zurawiki/tiktoken-rs) 0.12.1
+- Compatible with [tiktoken-rs](https://github.com/zurawiki/tiktoken-rs) 0.12.2
 - This project prioritizes tracking upstream tiktoken-rs; C API and ABI may change between releases.
 
 ## Installation
@@ -113,6 +113,10 @@ void tiktoken_chat_message_clear_tool_calls(CChatCompletionRequestMessage *messa
 bool tiktoken_chat_message_set_refusal(CChatCompletionRequestMessage *message, const char *refusal);
 void tiktoken_chat_message_destroy(CChatCompletionRequestMessage *message);
 ```
+
+Model lookup follows tiktoken-rs. GPT-6 models use `o200k_base`.
+For some unlisted model versions, tokenizer and context size lookups may use
+estimates based on a registered model.
 
 #### Load Tokenizer
 

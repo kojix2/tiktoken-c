@@ -103,14 +103,17 @@ int main(void)
         {"gpt-4", "I am a cat.", gpt4_tokens, sizeof(gpt4_tokens) / sizeof(gpt4_tokens[0])},
         {"gpt-4o", "I am a cat.", o200k_tokens, sizeof(o200k_tokens) / sizeof(o200k_tokens[0])},
         {"gpt-5", "I am a cat.", o200k_tokens, sizeof(o200k_tokens) / sizeof(o200k_tokens[0])},
+        {"gpt-6", "I am a cat.", o200k_tokens, sizeof(o200k_tokens) / sizeof(o200k_tokens[0])},
         {"gpt-oss-20b", "I am a cat.", o200k_tokens, sizeof(o200k_tokens) / sizeof(o200k_tokens[0])},
         {"gpt-oss-120b", "I am a cat.", o200k_tokens, sizeof(o200k_tokens) / sizeof(o200k_tokens[0])},
     };
     static const ModelMetadataCase metadata_cases[] = {
         {"gpt-4", 8192, TIKTOKEN_TOKENIZER_CL100K_BASE},
+        {"gpt-4-turbo", 128000, TIKTOKEN_TOKENIZER_CL100K_BASE},
         {"gpt-4o", 128000, TIKTOKEN_TOKENIZER_O200K_BASE},
         {"gpt-5", 400000, TIKTOKEN_TOKENIZER_O200K_BASE},
-        {"gpt-6", 1050000, TIKTOKEN_TOKENIZER_UNKNOWN},
+        {"gpt-5.6-sol", 1050000, TIKTOKEN_TOKENIZER_O200K_BASE},
+        {"gpt-6", 1050000, TIKTOKEN_TOKENIZER_O200K_BASE},
         {"gpt2", 0, TIKTOKEN_TOKENIZER_GPT2},
         {"gpt-oss-20b", 131072, TIKTOKEN_TOKENIZER_O200K_HARMONY},
     };
