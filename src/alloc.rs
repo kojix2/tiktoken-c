@@ -23,6 +23,23 @@ pub fn malloc_copy<T: Copy>(slice: &[T]) -> *mut T {
     ptr
 }
 
+/// If non-null, out must point to a writable size_t.
+pub unsafe fn set_output_len(out: *mut usize, len: usize) {
+    if !out.is_null() {
+        unsafe { out.write(len) };
+    }
+}
+
+/// Copy a buffer and report its length only when allocation succeeds.
+/// If non-null, out must point to a writable size_t already set to zero.
+pub unsafe fn malloc_copy_with_len<T: Copy>(slice: &[T], out: *mut usize) -> *mut T {
+    let ptr = malloc_copy(slice);
+    if !ptr.is_null() {
+        unsafe { set_output_len(out, slice.len()) };
+    }
+    ptr
+}
+
 /// Allocate with malloc and copy CString contents (including NUL).
 /// Returns null on allocation failure.
 pub fn cstring_into_malloced(c: CString) -> *mut c_char {

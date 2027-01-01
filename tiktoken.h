@@ -40,8 +40,11 @@ extern "C"
   void tiktoken_init_logger(void);
 #endif
 
+  /* String inputs must be NUL-terminated UTF-8. */
+  /* Returns the context size in tokens, or SIZE_MAX if unavailable. */
   size_t tiktoken_get_context_size(const char *model);
 
+  /* Returns TIKTOKEN_TOKENIZER_UNKNOWN if tokenizer lookup fails. */
   TiktokenTokenizer tiktoken_get_tokenizer(const char *model);
 
   /* Returns an array of registered model names and aliases and writes its length
@@ -56,8 +59,12 @@ extern "C"
      while the library is loaded. */
   const char *tiktoken_model_estimated_from(const char *model);
 
+  /* Returns a caller-owned message, or NULL for a NULL or invalid UTF-8 role. */
   CChatCompletionRequestMessage *tiktoken_chat_message_new(const char *role);
 
+  /* Message setters and tiktoken_chat_message_add_tool_call return true on
+     success or false on invalid input. The content, name, and refusal setters
+     accept NULL to clear the corresponding field. */
   bool tiktoken_chat_message_set_role(CChatCompletionRequestMessage *message, const char *role);
 
   bool tiktoken_chat_message_set_content(CChatCompletionRequestMessage *message, const char *content);
@@ -81,6 +88,7 @@ extern "C"
 
   void tiktoken_chat_message_destroy(CChatCompletionRequestMessage *message);
 
+  /* Returns a caller-owned CoreBPE, or NULL if model lookup fails. */
   CoreBPE *tiktoken_get_bpe_from_model(const char *model);
 
   CoreBPE *tiktoken_r50k_base(void);
@@ -95,8 +103,13 @@ extern "C"
 
   CoreBPE *tiktoken_o200k_harmony(void);
 
+  /* The tiktoken_corebpe_encode functions return caller-owned token arrays.
+     Release them with tiktoken_free. They return NULL on failure or when the
+     input encodes to zero tokens. When num_tokens is non-NULL, it receives
+     the array length on success and zero in either NULL case. */
   Rank *tiktoken_corebpe_encode_ordinary(CoreBPE *ptr, const char *text, size_t *num_tokens);
 
+  /* Returns the ordinary token count, or SIZE_MAX on invalid input. */
   size_t tiktoken_corebpe_count_ordinary(CoreBPE *ptr, const char *text);
 
   /* Returns the exact token count when it is at most limit. Special-token
@@ -113,6 +126,7 @@ extern "C"
                                 size_t allowed_special_len,
                                 size_t *num_tokens);
 
+  /* Returns the token count, or SIZE_MAX on invalid input or encoding failure. */
   size_t tiktoken_corebpe_count(CoreBPE *ptr,
                                 const char *text,
                                 const char *const *allowed_special,
@@ -122,21 +136,33 @@ extern "C"
                                                     const char *text,
                                                     size_t *num_tokens);
 
+  /* Returns the token count including special tokens, or SIZE_MAX on invalid input. */
   size_t tiktoken_corebpe_count_with_special_tokens(CoreBPE *ptr, const char *text);
 
+  /* Returns a NUL-terminated UTF-8 string, or NULL on failure. Zero tokens,
+     including (NULL, 0), yield an empty string. Free the string with tiktoken_free. */
   char *tiktoken_corebpe_decode(CoreBPE *ptr, const Rank *tokens, size_t num_tokens);
 
+  /* Returns a byte buffer, or NULL on failure. Zero tokens, including (NULL, 0),
+     yield a freeable buffer of length zero. When num_bytes is non-NULL, it
+     receives the byte count on success and zero on failure. Free the buffer
+     with tiktoken_free. */
   uint8_t *tiktoken_corebpe_decode_bytes(CoreBPE *ptr,
                                          const Rank *tokens,
                                          size_t num_tokens,
                                          size_t *num_bytes);
 
+  /* Returns remaining context capacity after the prompt, or SIZE_MAX on failure.
+     Apply the model's separate output limit when choosing a generation limit. */
   size_t tiktoken_get_text_completion_max_tokens(const char *model, const char *prompt);
 
+  /* Returns an estimated chat token count, or SIZE_MAX on failure. */
   size_t tiktoken_num_tokens_from_messages(const char *model,
                                            uint32_t num_messages,
                  CChatCompletionRequestMessage *const *messages);
 
+  /* Returns estimated remaining chat context capacity, or SIZE_MAX on failure.
+     Apply the model's separate output limit when choosing a generation limit. */
   size_t tiktoken_get_chat_completion_max_tokens(const char *model,
                                                  uint32_t num_messages,
                    CChatCompletionRequestMessage *const *messages);

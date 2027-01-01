@@ -96,6 +96,90 @@ static int run_test_case(const TestCase *test_case)
     return 0;
 }
 
+static int test_empty_round_trip(void)
+{
+    CoreBPE *bpe = tiktoken_cl100k_base();
+    size_t num_tokens = 99;
+    size_t num_bytes = 99;
+    Rank *tokens;
+    char *decoded;
+    uint8_t *bytes;
+    bool ok;
+
+    if (bpe == NULL)
+    {
+        fprintf(stderr, "Failed to load cl100k_base for empty round trip\n");
+        return 1;
+    }
+    tokens = tiktoken_corebpe_encode_ordinary(bpe, "", &num_tokens);
+    if (tokens != NULL || num_tokens != 0)
+    {
+        fprintf(stderr, "Empty text should encode to NULL with zero tokens\n");
+        tiktoken_free(tokens);
+        tiktoken_destroy_corebpe(bpe);
+        return 1;
+    }
+
+    decoded = tiktoken_corebpe_decode(bpe, tokens, num_tokens);
+    bytes = tiktoken_corebpe_decode_bytes(bpe, tokens, num_tokens, &num_bytes);
+    ok = decoded != NULL && decoded[0] == '\0' && bytes != NULL && num_bytes == 0;
+    tiktoken_free(decoded);
+    tiktoken_free(bytes);
+    tiktoken_destroy_corebpe(bpe);
+
+    if (!ok)
+    {
+        fprintf(stderr, "Empty token sequence should decode to empty text and bytes\n");
+        return 1;
+    }
+    return 0;
+}
+
+static int check_failed_buffer(const char *operation, void *buffer, size_t len)
+{
+    bool ok = buffer == NULL && len == 0;
+    tiktoken_free(buffer);
+    if (!ok)
+    {
+        fprintf(stderr, "%s should return NULL and set the output length to zero (got %zu)\n",
+                operation, len);
+        return 1;
+    }
+    return 0;
+}
+
+static int test_failed_buffer_lengths(void)
+{
+    static const Rank invalid_token = UINT32_MAX;
+    CoreBPE *bpe = tiktoken_cl100k_base();
+    size_t len;
+    void *buffer;
+    int failed = 0;
+
+    if (bpe == NULL)
+    {
+        fprintf(stderr, "Failed to load cl100k_base for output length checks\n");
+        return 1;
+    }
+    len = 99;
+    buffer = tiktoken_corebpe_encode_ordinary(bpe, "\xff", &len);
+    failed |= check_failed_buffer("Ordinary encode with invalid UTF-8", buffer, len);
+    len = 99;
+    buffer = tiktoken_corebpe_encode(bpe, "hello", NULL, 1, &len);
+    failed |= check_failed_buffer("Encode with a missing special-token list", buffer, len);
+    len = 99;
+    buffer = tiktoken_corebpe_encode_with_special_tokens(NULL, "hello", &len);
+    failed |= check_failed_buffer("Encode with a NULL tokenizer", buffer, len);
+    len = 99;
+    buffer = tiktoken_corebpe_decode_bytes(bpe, &invalid_token, 1, &len);
+    failed |= check_failed_buffer("Byte decode with an invalid token", buffer, len);
+    len = 99;
+    buffer = tiktoken_corebpe_decode_bytes(bpe, NULL, 1, &len);
+    failed |= check_failed_buffer("Byte decode with a missing token array", buffer, len);
+    tiktoken_destroy_corebpe(bpe);
+    return failed;
+}
+
 static int test_count_ordinary_up_to(void)
 {
     static const struct {
@@ -257,7 +341,8 @@ int main(void)
         }
     }
 
-    if (test_count_ordinary_up_to() || test_model_names() || test_model_estimated_from())
+    if (test_empty_round_trip() || test_failed_buffer_lengths() ||
+        test_count_ordinary_up_to() || test_model_names() || test_model_estimated_from())
     {
         return 1;
     }

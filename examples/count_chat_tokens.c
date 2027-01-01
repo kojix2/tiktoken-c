@@ -26,16 +26,18 @@ int main()
   tiktoken_chat_message_set_content(messages[1], "Hello, how are you?");
   tiktoken_chat_message_set_content(messages[2], "Parlez-vous francais?");
 
-  // Get the maximum tokens for chat completion
-  size_t max_tokens = tiktoken_get_chat_completion_max_tokens(model, 3, messages);
-
-  // Display the max_token parameter value
-  printf("Max_token parameter value: %zu\n", max_tokens);
+  size_t remaining_context_tokens = tiktoken_get_chat_completion_max_tokens(model, 3, messages);
 
   for (size_t i = 0; i < 3; ++i)
   {
     tiktoken_chat_message_destroy(messages[i]);
   }
 
+  if (remaining_context_tokens == SIZE_MAX)
+  {
+    fprintf(stderr, "Failed to estimate remaining context capacity\n");
+    return 1;
+  }
+  printf("Estimated remaining context capacity is %zu tokens\n", remaining_context_tokens);
   return 0;
 }

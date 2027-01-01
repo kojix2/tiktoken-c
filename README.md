@@ -152,6 +152,10 @@ uint8_t *tiktoken_corebpe_decode_bytes(CoreBPE *ptr, const Rank *tokens,
 
 #### Token Counting
 
+The maximum-token helpers return remaining context capacity and use
+`SIZE_MAX` to report errors. The chat helper estimates the message token count.
+Apply the model's separate output limit when choosing a generation limit.
+
 ```c
 size_t tiktoken_get_text_completion_max_tokens(const char *model, const char *prompt);
 
@@ -181,7 +185,7 @@ Release caller-owned results with the matching function below:
 | `tiktoken_*_base()` / `tiktoken_get_bpe_from_model()` | `CoreBPE*`        | `tiktoken_destroy_corebpe()` |
 | `tiktoken_chat_message_new()`                         | `CChatCompletionRequestMessage*` | `tiktoken_chat_message_destroy()` |
 
-The `*_count*` APIs return `size_t` directly and do not allocate memory.
+The `*_count*` APIs return `size_t` values directly.
 
 Important Notes:
 
@@ -189,7 +193,10 @@ Important Notes:
   library-owned data that remains valid while the library is loaded.
 - Do NOT pass the pointer returned by `tiktoken_c_version()` to any free function (static string).
 - On Windows, always prefer `tiktoken_free()` rather than `free()`.
-- When encoding results in 0 tokens, the returned pointer may be NULL. Always check for NULL before use.
+- Encoding returns `NULL` with a count of zero for empty input or on failure.
+  Decode accepts `(NULL, 0)` as an empty token sequence. A successful decode
+  returns a caller-owned buffer, including when the result is empty.
+- Encoding and byte decoding set the optional output length to zero on failure.
 
 ## Example
 

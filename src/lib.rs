@@ -8,7 +8,7 @@ use tiktoken_rs;
 use tiktoken_rs::{CoreBPE, Rank};
 
 mod alloc;
-use alloc::{cstring_into_malloced, malloc_copy};
+use alloc::{cstring_into_malloced, malloc_copy, malloc_copy_with_len, set_output_len};
 
 mod corebpe;
 // use corebpe::{
@@ -495,6 +495,7 @@ pub extern "C" fn tiktoken_corebpe_encode_ordinary(
     text: *const c_char,
     num_tokens: *mut usize,
 ) -> *mut Rank {
+    unsafe { set_output_len(num_tokens, 0) };
     if ptr.is_null() {
         #[cfg(feature = "logging")]
         warn!("Null pointer provided for CoreBPE!");
@@ -518,12 +519,7 @@ pub extern "C" fn tiktoken_corebpe_encode_ordinary(
     };
     let corebpe = unsafe { &*ptr };
     let encoded = corebpe.encode_ordinary(text);
-    unsafe {
-        if !num_tokens.is_null() {
-            *num_tokens = encoded.len();
-        }
-    };
-    malloc_copy::<Rank>(&encoded)
+    unsafe { malloc_copy_with_len(&encoded, num_tokens) }
 }
 
 #[no_mangle]
@@ -581,6 +577,7 @@ pub extern "C" fn tiktoken_corebpe_encode(
     allowed_special_len: usize,
     num_tokens: *mut usize,
 ) -> *mut Rank {
+    unsafe { set_output_len(num_tokens, 0) };
     if ptr.is_null() {
         #[cfg(feature = "logging")]
         warn!("Null pointer provided for CoreBPE!");
@@ -642,12 +639,7 @@ pub extern "C" fn tiktoken_corebpe_encode(
             return std::ptr::null_mut();
         }
     };
-    unsafe {
-        if !num_tokens.is_null() {
-            *num_tokens = encoded.len();
-        }
-    };
-    malloc_copy::<Rank>(&encoded)
+    unsafe { malloc_copy_with_len(&encoded, num_tokens) }
 }
 
 #[no_mangle]
@@ -726,6 +718,7 @@ pub extern "C" fn tiktoken_corebpe_encode_with_special_tokens(
     text: *const c_char,
     num_tokens: *mut usize,
 ) -> *mut Rank {
+    unsafe { set_output_len(num_tokens, 0) };
     if ptr.is_null() {
         #[cfg(feature = "logging")]
         warn!("Null pointer provided for CoreBPE!");
@@ -749,12 +742,7 @@ pub extern "C" fn tiktoken_corebpe_encode_with_special_tokens(
     };
     let corebpe = unsafe { &*ptr };
     let encoded = corebpe.encode_with_special_tokens(text);
-    unsafe {
-        if !num_tokens.is_null() {
-            *num_tokens = encoded.len();
-        }
-    };
-    malloc_copy::<Rank>(&encoded)
+    unsafe { malloc_copy_with_len(&encoded, num_tokens) }
 }
 
 #[no_mangle]
@@ -787,6 +775,19 @@ pub extern "C" fn tiktoken_corebpe_count_with_special_tokens(
     corebpe.count_with_special_tokens(text)
 }
 
+/// A non-null pointer with a nonzero length must reference that many ranks.
+unsafe fn decode_input<'a>(tokens: *const Rank, num_tokens: usize) -> Option<&'a [Rank]> {
+    if num_tokens == 0 {
+        return Some(&[]);
+    }
+    if tokens.is_null() {
+        #[cfg(feature = "logging")]
+        warn!("Null pointer provided for tokens!");
+        return None;
+    }
+    Some(unsafe { std::slice::from_raw_parts(tokens, num_tokens) })
+}
+
 #[no_mangle]
 pub extern "C" fn tiktoken_corebpe_decode(
     ptr: *mut CoreBPE,
@@ -798,12 +799,9 @@ pub extern "C" fn tiktoken_corebpe_decode(
         warn!("Null pointer provided for CoreBPE!");
         return std::ptr::null_mut();
     }
-    if tokens.is_null() {
-        #[cfg(feature = "logging")]
-        warn!("Null pointer provided for tokens!");
+    let Some(tokens) = (unsafe { decode_input(tokens, num_tokens) }) else {
         return std::ptr::null_mut();
-    }
-    let tokens = unsafe { std::slice::from_raw_parts(tokens, num_tokens) };
+    };
 
     let corebpe = unsafe { &*ptr };
     let decoded = corebpe.decode(tokens);
@@ -833,17 +831,15 @@ pub extern "C" fn tiktoken_corebpe_decode_bytes(
     num_tokens: usize,
     num_bytes: *mut usize,
 ) -> *mut u8 {
+    unsafe { set_output_len(num_bytes, 0) };
     if ptr.is_null() {
         #[cfg(feature = "logging")]
         warn!("Null pointer provided for CoreBPE!");
         return std::ptr::null_mut();
     }
-    if tokens.is_null() {
-        #[cfg(feature = "logging")]
-        warn!("Null pointer provided for tokens!");
+    let Some(tokens) = (unsafe { decode_input(tokens, num_tokens) }) else {
         return std::ptr::null_mut();
-    }
-    let tokens = unsafe { std::slice::from_raw_parts(tokens, num_tokens) };
+    };
 
     let corebpe = unsafe { &*ptr };
     let decoded = corebpe.decode_bytes(tokens);
@@ -855,12 +851,11 @@ pub extern "C" fn tiktoken_corebpe_decode_bytes(
             return std::ptr::null_mut();
         }
     };
-    unsafe {
-        if !num_bytes.is_null() {
-            *num_bytes = decoded.len();
-        }
-    };
-    malloc_copy::<u8>(&decoded)
+    if decoded.is_empty() {
+        // Return a freeable success pointer while keeping the logical length at zero.
+        return malloc_copy(&[0]);
+    }
+    unsafe { malloc_copy_with_len(&decoded, num_bytes) }
 }
 
 #[no_mangle]
@@ -1595,7 +1590,7 @@ mod tests {
     fn test_corebpe_decode_null_tokens() {
         let model = CString::new("gpt-4").unwrap();
         let corebpe = tiktoken_get_bpe_from_model(model.as_ptr());
-        let decoded = tiktoken_corebpe_decode(corebpe, std::ptr::null(), 0);
+        let decoded = tiktoken_corebpe_decode(corebpe, std::ptr::null(), 1);
         assert!(decoded.is_null());
         tiktoken_destroy_corebpe(corebpe);
     }
@@ -1656,7 +1651,7 @@ mod tests {
         let model = CString::new("gpt-4").unwrap();
         let corebpe = tiktoken_get_bpe_from_model(model.as_ptr());
         let decoded =
-            tiktoken_corebpe_decode_bytes(corebpe, std::ptr::null(), 0, std::ptr::null_mut());
+            tiktoken_corebpe_decode_bytes(corebpe, std::ptr::null(), 1, std::ptr::null_mut());
         assert!(decoded.is_null());
         tiktoken_destroy_corebpe(corebpe);
     }

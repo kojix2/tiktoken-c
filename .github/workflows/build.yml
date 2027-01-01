@@ -63,7 +63,11 @@ jobs:
       - name: Generate package metadata
         shell: bash
         run: |
-          package_version="$(cargo metadata --format-version 1 --no-deps | jq -r '.packages[] | select(.name == "tiktoken-c") | .version')"
+          package_version="$(cargo metadata --format-version 1 --no-deps | jq -er '.packages[] | select(.name == "tiktoken-c") | .version')"
+          if [[ "$GITHUB_REF" == refs/tags/v* && "$GITHUB_REF_NAME" != "v$package_version" ]]; then
+            printf 'Release tag %s does not match package version %s\n' "$GITHUB_REF_NAME" "$package_version" >&2
+            exit 1
+          fi
           if [[ "${{ runner.os }}" == "Linux" ]]; then
             static_libs="-lgcc_s -lutil -lrt -lpthread -lm -ldl -lc"
           else
