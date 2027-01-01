@@ -4,10 +4,13 @@
 
 Download the archive for your platform from
 [GitHub Releases](https://github.com/kojix2/tiktoken-c/releases).
-The archives target Linux x86-64, macOS arm64, and Windows x86-64. They include
-the public header, shared and static libraries, CMake metadata, Unix pkg-config
-metadata, and runnable examples. Regular libraries are in the archive root.
-Logging-enabled libraries are in `logging/`.
+The archives target Linux (x86-64 and arm64), macOS arm64, and Windows x86-64.
+The Linux arm64 archive ends in `linux-aarch64.tar.gz` and is built and tested
+on Ubuntu 22.04 (glibc 2.35).
+
+Each archive includes the public header, shared and static libraries, CMake
+metadata, Unix pkg-config metadata, and runnable examples. Regular libraries are
+in the archive root. Logging-enabled libraries are in `logging/`.
 
 ## Install from source
 

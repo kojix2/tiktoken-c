@@ -9,8 +9,8 @@ C and C++ access to [tiktoken-rs](https://github.com/zurawiki/tiktoken-rs) 0.12.
 ## Quick start
 
 Extract a [release archive](https://github.com/kojix2/tiktoken-c/releases) for
-Linux x86-64, macOS arm64, or Windows x86-64. For a source build, follow the
-[installation guide](docs/installation.md#install-from-source).
+Linux (x86-64 or arm64), macOS arm64, or Windows x86-64. For a source build,
+follow the [installation guide](docs/installation.md#install-from-source).
 
 In your application's `CMakeLists.txt`:
 
