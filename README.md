@@ -173,7 +173,7 @@ void tiktoken_free(void *ptr);
 
 ## Memory Management
 
-Use `tiktoken_free()` to release any heap memory returned by the library:
+Release caller-owned results with the matching function below:
 
 | Function                                              | Return Type       | Free with                    |
 | ----------------------------------------------------- | ----------------- | ---------------------------- |
@@ -185,6 +185,8 @@ The `*_count*` APIs return `size_t` directly and do not allocate memory.
 
 Important Notes:
 
+- `tiktoken_model_names()` and `tiktoken_model_estimated_from()` return
+  library-owned data that remains valid while the library is loaded.
 - Do NOT pass the pointer returned by `tiktoken_c_version()` to any free function (static string).
 - On Windows, always prefer `tiktoken_free()` rather than `free()`.
 - When encoding results in 0 tokens, the returned pointer may be NULL. Always check for NULL before use.

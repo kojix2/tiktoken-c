@@ -2,6 +2,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 typedef struct TestCase {
     const char *model;
@@ -95,6 +96,105 @@ static int run_test_case(const TestCase *test_case)
     return 0;
 }
 
+static int test_count_ordinary_up_to(void)
+{
+    static const struct {
+        const char *text;
+        size_t limit;
+        size_t expected;
+    } cases[] = {
+        {"hello world", 2, 2},
+        {"hello world", 3, 2},
+        {"hello world", 1, SIZE_MAX},
+        {"hello world", SIZE_MAX, 2},
+        {"", 0, 0},
+        {"hello", 0, SIZE_MAX},
+        {"<|endoftext|>", 1, SIZE_MAX},
+        {NULL, 2, SIZE_MAX},
+        {"\xff", 2, SIZE_MAX},
+    };
+    CoreBPE *bpe = tiktoken_cl100k_base();
+    size_t i;
+
+    if (bpe == NULL)
+    {
+        fprintf(stderr, "Failed to load cl100k_base for bounded counting\n");
+        return 1;
+    }
+    for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
+    {
+        size_t count = tiktoken_corebpe_count_ordinary_up_to(bpe, cases[i].text, cases[i].limit);
+        if (count != cases[i].expected)
+        {
+            fprintf(stderr, "Bounded count case %zu: expected %zu, got %zu\n",
+                    i, cases[i].expected, count);
+            tiktoken_destroy_corebpe(bpe);
+            return 1;
+        }
+    }
+    tiktoken_destroy_corebpe(bpe);
+
+    if (tiktoken_corebpe_count_ordinary_up_to(NULL, "hello", 1) != SIZE_MAX)
+    {
+        fprintf(stderr, "Bounded count accepted a NULL tokenizer\n");
+        return 1;
+    }
+    return 0;
+}
+
+static int test_model_names(void)
+{
+    size_t count = 0;
+    const char *const *names = tiktoken_model_names(&count);
+    bool found_gpt6 = false;
+    bool found_gpt2_alias = false;
+    size_t i;
+
+    if (names == NULL || count == 0 || tiktoken_model_names(NULL) != NULL)
+    {
+        fprintf(stderr, "Model name list failed its return value checks\n");
+        return 1;
+    }
+    for (i = 0; i < count; i++)
+    {
+        if (names[i] == NULL || names[i][0] == '\0')
+        {
+            fprintf(stderr, "Invalid model name at index %zu\n", i);
+            return 1;
+        }
+        found_gpt6 |= strcmp(names[i], "gpt-6") == 0;
+        found_gpt2_alias |= strcmp(names[i], "gpt-2") == 0;
+    }
+    if (!found_gpt6 || !found_gpt2_alias)
+    {
+        fprintf(stderr, "Model name list is missing a registered name or alias\n");
+        return 1;
+    }
+    return 0;
+}
+
+static int test_model_estimated_from(void)
+{
+    const char *source = tiktoken_model_estimated_from("gpt-6.4-astra");
+
+    if (source == NULL || strcmp(source, "gpt-6.3-astra") != 0)
+    {
+        fprintf(stderr, "Incorrect estimate source for gpt-6.4-astra\n");
+        return 1;
+    }
+    if (tiktoken_model_estimated_from("gpt-6.3-astra") != NULL ||
+        tiktoken_model_estimated_from("gpt-6.3-astra-2026-12-01") != NULL ||
+        tiktoken_model_estimated_from("gpt-4o-prefix-only") != NULL ||
+        tiktoken_model_estimated_from("cat-gpt") != NULL ||
+        tiktoken_model_estimated_from("\xff") != NULL ||
+        tiktoken_model_estimated_from(NULL) != NULL)
+    {
+        fprintf(stderr, "Unexpected estimate source for a name with no version estimate\n");
+        return 1;
+    }
+    return 0;
+}
+
 int main(void)
 {
     static const Rank gpt4_tokens[] = {40, 1097, 264, 8415, 13};
@@ -155,6 +255,11 @@ int main(void)
         {
             return 1;
         }
+    }
+
+    if (test_count_ordinary_up_to() || test_model_names() || test_model_estimated_from())
+    {
+        return 1;
     }
 
     printf("All tests passed successfully\n");

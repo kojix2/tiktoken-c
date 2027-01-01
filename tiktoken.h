@@ -41,6 +41,18 @@ extern "C"
 
   TiktokenTokenizer tiktoken_get_tokenizer(const char *model);
 
+  /* Returns an array of registered model names and aliases and writes its length
+     to *count. Returns NULL if count is NULL. Otherwise, count must point to a
+     writable size_t. The library owns the read-only array and its NUL-terminated
+     strings. Both are valid while the library is loaded. */
+  const char *const *tiktoken_model_names(size_t *count);
+
+  /* Returns the NUL-terminated name of the model used for a version estimate.
+     Returns NULL when no estimate applies or model is NULL or invalid UTF-8.
+     The returned string is read-only and belongs to the library. It is valid
+     while the library is loaded. */
+  const char *tiktoken_model_estimated_from(const char *model);
+
   CChatCompletionRequestMessage *tiktoken_chat_message_new(const char *role);
 
   bool tiktoken_chat_message_set_role(CChatCompletionRequestMessage *message, const char *role);
@@ -83,6 +95,14 @@ extern "C"
   Rank *tiktoken_corebpe_encode_ordinary(CoreBPE *ptr, const char *text, size_t *num_tokens);
 
   size_t tiktoken_corebpe_count_ordinary(CoreBPE *ptr, const char *text);
+
+  /* Returns the exact token count when it is at most limit. Special-token
+     spellings count as ordinary text. Returns SIZE_MAX if the count exceeds
+     limit, either pointer is NULL, or text is invalid UTF-8. The caller
+     retains ownership of ptr and the NUL-terminated text. */
+  size_t tiktoken_corebpe_count_ordinary_up_to(CoreBPE *ptr,
+                                            const char *text,
+                                            size_t limit);
 
   Rank *tiktoken_corebpe_encode(CoreBPE *ptr,
                                 const char *text,

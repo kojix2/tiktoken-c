@@ -2,7 +2,8 @@
 use log::warn;
 #[cfg(feature = "logging")]
 use simple_logger::SimpleLogger;
-use std::ffi::{c_char, CStr};
+use std::ffi::{c_char, CStr, CString};
+use std::sync::LazyLock;
 use tiktoken_rs;
 use tiktoken_rs::{CoreBPE, Rank};
 
@@ -83,6 +84,51 @@ pub extern "C" fn tiktoken_get_tokenizer(model: *const c_char) -> CTiktokenToken
             CTiktokenTokenizer::Unknown
         }
     }
+}
+
+struct ModelNames {
+    strings: Vec<CString>,
+    pointers: Vec<*const c_char>,
+}
+
+// SAFETY: Each pointer refers to a CString buffer owned by this table. Moving
+// the table preserves the buffer addresses, and shared access is read-only.
+unsafe impl Send for ModelNames {}
+unsafe impl Sync for ModelNames {}
+
+static MODEL_NAMES: LazyLock<ModelNames> = LazyLock::new(|| {
+    let strings: Vec<_> = tiktoken_rs::tokenizer::model_names()
+        .map(|name| CString::new(name).expect("registered model names contain no NUL bytes"))
+        .collect();
+    let pointers = strings.iter().map(|name| name.as_ptr()).collect();
+    ModelNames { strings, pointers }
+});
+
+#[no_mangle]
+pub extern "C" fn tiktoken_model_names(count: *mut usize) -> *const *const c_char {
+    if count.is_null() {
+        return std::ptr::null();
+    }
+    let pointers = &MODEL_NAMES.pointers;
+    unsafe {
+        *count = pointers.len();
+    }
+    pointers.as_ptr()
+}
+
+#[no_mangle]
+pub extern "C" fn tiktoken_model_estimated_from(model: *const c_char) -> *const c_char {
+    let Ok(model) = parse_required_string(model, "model") else {
+        return std::ptr::null();
+    };
+    let Some(source) = tiktoken_rs::model::estimated_from(&model) else {
+        return std::ptr::null();
+    };
+    MODEL_NAMES
+        .strings
+        .iter()
+        .find(|name| name.as_bytes() == source.as_bytes())
+        .map_or(std::ptr::null(), |name| name.as_ptr())
 }
 
 #[no_mangle]
@@ -478,6 +524,25 @@ pub extern "C" fn tiktoken_corebpe_encode_ordinary(
 
 #[no_mangle]
 pub extern "C" fn tiktoken_corebpe_count_ordinary(ptr: *mut CoreBPE, text: *const c_char) -> usize {
+    count_ordinary_with(ptr, text, CoreBPE::count_ordinary)
+}
+
+#[no_mangle]
+pub extern "C" fn tiktoken_corebpe_count_ordinary_up_to(
+    ptr: *mut CoreBPE,
+    text: *const c_char,
+    limit: usize,
+) -> usize {
+    count_ordinary_with(ptr, text, |bpe, text| {
+        bpe.count_ordinary_up_to(text, limit).unwrap_or(usize::MAX)
+    })
+}
+
+fn count_ordinary_with(
+    ptr: *mut CoreBPE,
+    text: *const c_char,
+    count: impl FnOnce(&CoreBPE, &str) -> usize,
+) -> usize {
     if ptr.is_null() {
         #[cfg(feature = "logging")]
         warn!("Null pointer provided for CoreBPE!");
@@ -499,8 +564,8 @@ pub extern "C" fn tiktoken_corebpe_count_ordinary(ptr: *mut CoreBPE, text: *cons
             }
         }
     };
-    let corebpe = unsafe { &mut *ptr };
-    corebpe.count_ordinary(text)
+    let corebpe = unsafe { &*ptr };
+    count(corebpe, text)
 }
 
 // pub fn encode(&self, text: &str, allowed_special: HashSet<&str>) -> Vec<usize>
