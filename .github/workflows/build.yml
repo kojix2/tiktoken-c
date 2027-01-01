@@ -11,6 +11,9 @@ jobs:
           - os: ubuntu-latest
             asset_suffix: linux-x86_64
             archive_ext: tar.gz
+          - os: ubuntu-22.04-arm
+            asset_suffix: linux-aarch64
+            archive_ext: tar.gz
           - os: macos-latest
             asset_suffix: macos-aarch64
             archive_ext: tar.gz
